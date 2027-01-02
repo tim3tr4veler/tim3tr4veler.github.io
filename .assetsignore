@@ -1,0 +1,8 @@
+# Files that must not be on the website
+.git
+.wrangler
+node_modules
+/.assetsignore
+/wrangler.jsonc
+/README.md
+/CNAME

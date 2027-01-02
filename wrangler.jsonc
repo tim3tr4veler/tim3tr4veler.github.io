@@ -1,0 +1,11 @@
+{
+  // Cloudflare serves this folder as the website. Every push to main updates it.
+  "name": "tim3tr4veler",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "tim3tr4veler.xyz", "custom_domain": true }],
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  }
+}
