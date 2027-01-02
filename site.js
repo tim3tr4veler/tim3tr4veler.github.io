@@ -1,5 +1,5 @@
 // A dark screen full of characters that form moving things. The canvas's data-scene picks what it shows:
-// run (home page: a steam train), games (the engine swaps the game pictures), watch (whoami), glass (posts: an hourglass), hole (404: a falling watch)
+// run (home page: a steam train), games (a horseless carriage swaps the game pictures), watch (whoami), glass (posts: an hourglass), hole (404: a falling watch)
 (() => {
   const cv = document.getElementById('field'); if (!cv) return;
   const x = cv.getContext('2d', { alpha: false }), mk = document.createElement('canvas'), mx = mk.getContext('2d', { willReadFrequently: true });
@@ -37,17 +37,24 @@
   const ink = a => `rgba(255,255,255,${a})`, T = Math.PI * 2;
   const box = (l, t, w, h, a) => { mx.fillStyle = ink(a); mx.fillRect(l, t, w, h); }, dot = (X, Y, r, a) => { mx.fillStyle = ink(a); mx.beginPath(); mx.arc(X, Y, r, 0, T); mx.fill(); };
   const hole = f => { mx.globalCompositeOperation = 'destination-out'; f(); mx.globalCompositeOperation = 'source-over'; };
+  // a spoked wheel standing on the ground, turned by the distance it has rolled
+  const spoked = (far, cx, r, n, open) => { const a = far / r; dot(cx, -r, r, 1); hole(() => dot(cx, -r, r * .8, 1)); if (!open) dot(cx, -r, r * .8, .32); mx.strokeStyle = ink(.95); mx.lineWidth = r * .15; for (let i = 0; i < n; i++) { const q = a + i / n * T; mx.beginPath(); mx.moveTo(cx, -r); mx.lineTo(cx + Math.cos(q) * r * .85, -r + Math.sin(q) * r * .85); mx.stroke(); } dot(cx, -r, r * .24, 1); };
+  // a lamp's light: it falls from the lamp to the ground ahead and makes a bright patch there
+  function beam(lx, t, b, from, to) {
+    const g = mx.createLinearGradient(lx, 0, to, 0); g.addColorStop(0, ink(.66)); g.addColorStop(1, ink(.32)); mx.fillStyle = g; mx.beginPath(); mx.moveTo(lx, t); mx.lineTo(to, -6); mx.lineTo(from, -6); mx.lineTo(lx, b); mx.fill();
+    mx.fillStyle = ink(.9); mx.beginPath(); mx.ellipse((from + to) / 2, -3, (to - from) / 2 + 14, 9, 0, 0, T); mx.fill();
+  }
   const LOCO = 620, CAR = 350; // lengths of the engine with its tender, and of one carriage
   // a steam train in side view. X is its nose, Y the rail, far the distance it has rolled, both in its own units
   function train(X, Y, s, far, dir, cars, t) {
     mx.save(); mx.translate(X, Y); mx.scale(s * dir, s);
-    const wheel = (cx, r, n) => { const a = far / r; dot(cx, -r, r, 1); hole(() => dot(cx, -r, r * .8, 1)); dot(cx, -r, r * .8, .32); mx.strokeStyle = ink(.95); mx.lineWidth = r * .15; for (let i = 0; i < n; i++) { const q = a + i / n * T; mx.beginPath(); mx.moveTo(cx, -r); mx.lineTo(cx + Math.cos(q) * r * .85, -r + Math.sin(q) * r * .85); mx.stroke(); } dot(cx, -r, r * .24, 1); };
+    const wheel = (cx, r, n) => spoked(far, cx, r, n);
     // a round metal side: bright along the top, dark below
     const round = (l, t, w, h, k = 1) => { const g = mx.createLinearGradient(0, t, 0, t + h); g.addColorStop(0, ink(.62 * k)); g.addColorStop(.22, ink(k)); g.addColorStop(.6, ink(.6 * k)); g.addColorStop(1, ink(.4 * k)); mx.fillStyle = g; mx.fillRect(l, t, w, h); };
     // steam rolls back over the train and thins out
     for (let i = 0; i < 20; i++) { const k = (i + (far / 46) % 1) / 20, n = Math.floor(far / 46) - i, w = Math.sin(n * 2.4) * .5 + .5; dot(-96 - k * 860 - w * 22 * k, -222 - Math.sqrt(k) * 105 - w * 34 * k + Math.sin(t * 2 + n) * 5, 15 + k * 50 + w * 14, .85 * (1 - k) ** 1.1); }
     // the light in front
-    { const g = mx.createLinearGradient(-20, 0, 330, 0); g.addColorStop(0, ink(.62)); g.addColorStop(1, ink(.3)); mx.fillStyle = g; mx.beginPath(); mx.moveTo(-26, -182); mx.lineTo(330, -215); mx.lineTo(330, -92); mx.lineTo(-26, -166); mx.fill(); }
+    beam(-26, -184, -164, 120, 470);
     // carriages
     for (let c = 0; c < cars; c++) {
       const r = -LOCO - c * CAR - 12, sway = Math.sin(far / 70 + c * 1.7) * 1.5; box(r - 4, -56, 24, 9, .8); round(r - CAR + 16, -196 + sway, CAR - 20, 148, .8); box(r - CAR + 8, -206 + sway, CAR - 4, 14, 1); box(r - CAR + 16, -92 + sway, CAR - 20, 7, 1);
@@ -66,6 +73,35 @@
     mx.translate(0, -bob); for (const w of [-182, -280, -378]) wheel(w, 46, 9); for (const w of [-62, -114]) wheel(w, 22, 5);
     // cylinder and rods
     round(-108, -66, 62, 32); const a = far / 46, px2 = Math.cos(a) * 24, py2 = Math.sin(a) * 24; mx.fillStyle = ink(1); bar([-378 + px2, -46 + py2], [-182 + px2, -46 + py2], 6, 6); bar([-280 + px2, -46 + py2], [-150 + px2, -50], 5, 5); bar([-150 + px2, -50], [-100, -50], 4, 4); for (const w of [-182, -280, -378]) dot(w + px2, -46 + py2, 9, 1);
+    mx.restore();
+  }
+  // a horseless carriage of the 1890s in side view, without anybody in it. X is its front, Y the ground
+  const CART = 372;
+  function carriage(X, Y, s, far, dir, t) {
+    mx.save(); mx.translate(X, Y); mx.scale(s * dir, s); mx.lineCap = 'round'; const bob = Math.sin(far / 38) * 2.5, path = (w, a, f) => { mx.strokeStyle = ink(a); mx.lineWidth = w; mx.beginPath(); f(); mx.stroke(); };
+    // puffs from the little engine
+    for (let i = 0; i < 9; i++) { const k = (i + far / 40 % 1) / 9, n = Math.floor(far / 40) - i; dot(-372 - k * 300, -112 - k * 62 - Math.sin(n * 2.4) * 12 * k, 9 + k * 27, .8 * (1 - k)); }
+    mx.translate(0, bob);
+    // springs and frame
+    for (const [c, y] of [[-62, -62], [-284, -82]]) { path(5, .9, () => { mx.moveTo(c - 44, y - 30); mx.quadraticCurveTo(c, y - 8, c + 44, y - 30); }); path(5, .9, () => { mx.moveTo(c - 44, y - 30); mx.quadraticCurveTo(c, y - 50, c + 44, y - 30); }); }
+    path(10, 1, () => { mx.moveTo(-350, -112); mx.lineTo(-196, -112); mx.quadraticCurveTo(-176, -112, -170, -100); mx.quadraticCurveTo(-164, -90, -146, -92); mx.lineTo(-40, -96); });
+    // engine box with slots, and its flywheel
+    { const g = mx.createLinearGradient(0, -182, 0, -112); g.addColorStop(0, ink(1)); g.addColorStop(1, ink(.5)); mx.fillStyle = g; mx.beginPath(); mx.moveTo(-262, -112); mx.lineTo(-262, -184); mx.quadraticCurveTo(-352, -184, -358, -112); mx.fill(); hole(() => { for (let i = 0; i < 4; i++) mx.fillRect(-332 + i * 17, -160, 7, 34); }); }
+    // seat: a curved box, a buttoned cushion and back
+    mx.fillStyle = ink(.72); mx.beginPath(); mx.moveTo(-268, -112); mx.lineTo(-262, -168); mx.lineTo(-146, -168); mx.quadraticCurveTo(-150, -124, -182, -106); mx.fill(); path(5, 1, () => { mx.moveTo(-262, -168); mx.lineTo(-146, -168); mx.quadraticCurveTo(-150, -124, -182, -106); });
+    mx.fillStyle = ink(1); bar([-250, -180], [-158, -180], 12, 12); bar([-256, -184], [-274, -246], 14, 11); hole(() => { for (let i = 0; i < 4; i++) dot(-238 + i * 24, -181, 3.4, 1); });
+    // folding hood with its ribs
+    mx.fillStyle = ink(.62); mx.beginPath(); mx.moveTo(-262, -196); mx.quadraticCurveTo(-322, -262, -284, -312); mx.quadraticCurveTo(-226, -342, -136, -316); mx.lineTo(-140, -300); mx.quadraticCurveTo(-176, -262, -236, -190); mx.fill();
+    path(7, 1, () => { mx.moveTo(-262, -196); mx.quadraticCurveTo(-322, -262, -284, -312); mx.quadraticCurveTo(-226, -342, -136, -316); mx.lineTo(-140, -298); }); for (const [a, b] of [[-284, -312], [-234, -325], [-184, -324]]) path(4.5, 1, () => { mx.moveTo(-258, -200); mx.lineTo(a, b); });
+    // curled dashboard, steering tiller and brass lamp
+    path(10, 1, () => { mx.moveTo(-50, -98); mx.quadraticCurveTo(-34, -142, -44, -178); mx.quadraticCurveTo(-50, -196, -66, -190); });
+    path(6, 1, () => { mx.moveTo(-96, -98); mx.lineTo(-104, -196); mx.quadraticCurveTo(-108, -212, -142, -208); }); dot(-146, -208, 7, 1);
+    beam(-8, -160, -142, 70, 290);
+    box(-30, -164, 22, 30, 1); mx.fillStyle = ink(1); mx.beginPath(); mx.moveTo(-34, -164); mx.lineTo(-19, -180); mx.lineTo(-4, -164); mx.fill(); dot(-19, -184, 4, 1); path(4, 1, () => { mx.moveTo(-40, -150); mx.lineTo(-28, -150); });
+    mx.translate(0, -bob);
+    spoked(far, -62, 50, 7, 1); spoked(far, -284, 70, 8, 1);
+    // mudguards
+    path(7, 1, () => { mx.arc(-62, -50, 60, Math.PI * 1.12, Math.PI * 1.8); }); path(7, 1, () => { mx.arc(-284, -70, 81, Math.PI * 1.1, Math.PI * 1.9); });
     mx.restore();
   }
   // an hourglass: the sand runs down, then it turns over and starts again. It leans toward the pointer; 100 units is half its height
@@ -108,7 +144,7 @@
     line(hour / 12 * T, -10, 42, 8, 6, 1); line(min / 60 * T, -12, 64, 6, 4.5, 1); line(sec / 60 * T, -22, 70, 3.4, 2.8, .8);
     mx.fillStyle = ink(1); mx.beginPath(); mx.arc(0, 0, 10, 0, 7); mx.fill(); mx.restore();
   }
-  // the games page: one big picture built from the field's own cells; picking a game sends the engine across it
+  // the games page: one big picture built from the field's own cells; picking a game sends the carriage across it
   function gallery() {
     const main = document.querySelector('main.games'), art = [...main.querySelectorAll('.game')], img = art.map(a => a.querySelector('.shot img')), ja = document.documentElement.lang === 'ja';
     const id = art.map(a => a.querySelector('.play').getAttribute('href').replace(/\W*(.*?)\W*$/, '$1')), lay = document.createElement('canvas'), lx = lay.getContext('2d'), lo = document.createElement('canvas'), ox = lo.getContext('2d');
@@ -120,7 +156,7 @@
     const mark = () => art.forEach((a, i) => { a.classList.toggle('on', i === now); btn[i].setAttribute('aria-pressed', i === now); });
     const start = dir => { if (still) { show.fill(now); at.fill(-9); go(); } else run = { t: clock, dir }; };
     function go2(i, dir) { if (i === now) return; dir ??= i > now ? 1 : -1; now = i; mark(); try { history.replaceState(null, '', '#' + id[i]); } catch {} ready = false; load(dir); }
-    // the engine waits until the picture is there
+    // the carriage waits until the picture is there
     function load(dir) { const n = now, ok = () => { if (n === now) { ready = true; start(dir); } }; if (img[n].complete && img[n].naturalWidth) ok(); else img[n].addEventListener('load', ok, { once: true }); }
     const step = d => go2((now + d + art.length) % art.length, d);
     addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); step(d); if (pick.contains(document.activeElement)) btn[now].focus(); });
@@ -142,11 +178,11 @@
         for (let j = 0, i = 0; j < nr; j++) for (let c = 0; c < nc; c++, i++) { const d = Math.min((c + .5) * cw, R.w - (c + .5) * cw, (j + .5) * ch * 1.9, (R.h - (j + .5) * ch) * 1.9), b = base[(j + r0) * cols + c + c0], e = b * 7.13 % 1; edge[i] = d > (8 + b * 30) * z ? 2 : d > e * 20 * z ? 1 : 0; }
         if (ready && !run && !old) start(1);
       },
-      // draws the engine, if it is running
+      // draws the carriage, if it is running
       shape(t) {
-        clock = t; if (!run) return false; const f = (t - run.t) / 1.15, s = R.h / 330, m = LOCO * s + 40; if (f >= 1) { for (let i = 0; i < show.length; i++) if (show[i] !== now) { show[i] = now; at[i] = t; } run = null; return false; }
-        const go = (R.w + m) * f, X = run.dir > 0 ? R.x + go : R.x + R.w - go; train(X, R.y + R.h * .86, s, go / s, run.dir, 0, t);
-        // the picture changes in a quick sweep of its own, ahead of the engine
+        clock = t; if (!run) return false; const f = (t - run.t) / 1.15, s = R.h / 400, m = (CART + 120) * s; if (f >= 1) { for (let i = 0; i < show.length; i++) if (show[i] !== now) { show[i] = now; at[i] = t; } run = null; return false; }
+        const go = (R.w + m) * f, X = run.dir > 0 ? R.x + go : R.x + R.w - go; carriage(X, R.y + R.h * .92, s, go / s, run.dir, t);
+        // the picture changes in a quick sweep of its own, ahead of the carriage
         for (let j = 0, i = 0; j < nr; j++) for (let c = 0; c < nc; c++, i++) if (show[i] !== now) { const gap = (t - run.t) / .25 * (R.w + 90 * s) - (run.dir > 0 ? c * cw : R.w - c * cw) - base[(j + r0) * cols + c + c0] * 90 * s; if (gap > 0) { show[i] = now; at[i] = t; } }
         return true;
       },
